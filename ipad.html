@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#0f172a">
+  <title>2027 Fall 加拿大本科留学申请管理看板（iPad 版）</title>
+  <style id="base-style"></style>
+  <style>
+    html { -webkit-text-size-adjust: 100%; }
+    body { overflow-x: clip; padding-bottom: calc(56px + env(safe-area-inset-bottom, 0px)); }
+    .device-switch-bar {
+      background: #0b1224;
+      color: #cbd5e1;
+      font-size: 0.78rem;
+      padding: calc(8px + env(safe-area-inset-top, 0px)) 16px 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+    }
+    .device-switch-group { display: flex; gap: 6px; align-items: center; }
+    .dsw-btn {
+      background: rgba(255,255,255,0.08);
+      color: #cbd5e1;
+      border: 1px solid rgba(255,255,255,0.16);
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      cursor: pointer;
+      min-height: 32px;
+    }
+    .dsw-btn.active { background: #2563eb; color: #fff; border-color: #60a5fa; font-weight: 600; }
+
+    /* iPad-specific optimizations */
+    .header { padding: 18px 18px 16px !important; }
+    .title-area h1 { font-size: 1.38rem !important; }
+    .subtitle { font-size: 0.84rem !important; }
+    .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 10px !important; margin-top: 14px !important; }
+    .kpi-card { padding: 11px 14px !important; }
+    .kpi-val { font-size: 1.3rem !important; }
+    .container { padding: 0 16px !important; margin-top: 14px !important; max-width: 1160px !important; }
+    .nav-tabs {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(244, 246, 251, 0.95);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      margin: 0 -16px 16px !important;
+      padding: 10px 16px !important;
+      border-bottom: 1px solid var(--border);
+    }
+    .tab-group { flex-wrap: nowrap !important; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+    .tab-group::-webkit-scrollbar { display: none; }
+    .tab-btn { flex: 0 0 auto; white-space: nowrap; min-height: 42px; padding: 9px 15px !important; font-size: 0.88rem !important; }
+    .util-btn { min-height: 38px; padding: 7px 11px !important; }
+
+    /* Balanced 2-col grid on iPad portrait & landscape */
+    .school-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 14px !important; }
+    .school-card { padding: 16px !important; gap: 10px !important; }
+    .school-card:hover { transform: none !important; }
+    .ipad-collapse-toggle {
+      width: 100%;
+      background: #f1f5f9;
+      border: 1px solid #e2e8f0;
+      color: #334155;
+      border-radius: 9px;
+      padding: 8px 12px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      min-height: 38px;
+    }
+    .ipad-card-details { display: none; flex-direction: column; gap: 10px; }
+    .school-card.is-open .ipad-card-details { display: flex; }
+
+    .table-wrap { -webkit-overflow-scrolling: touch; }
+    table { font-size: 0.82rem !important; }
+    th, td { padding: 9px 10px !important; }
+    .bar-label { width: 170px !important; }
+    .bar-amount { width: 130px !important; }
+    .search-input, .note-input, .fx-input, .card-sort-select { font-size: 16px !important; }
+    .card-todo-item input, .todo-check { width: 19px; height: 19px; }
+
+    #loading-state {
+      min-height: 80vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #64748b;
+    }
+    @media (max-width: 720px) {
+      .school-grid { grid-template-columns: 1fr !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="device-switch-bar">
+    <span>📲 当前视图：<strong>iPad 专属版</strong></span>
+    <div class="device-switch-group">
+      <button class="dsw-btn" onclick="switchDeviceView('desktop')">💻 电脑</button>
+      <button class="dsw-btn active" onclick="switchDeviceView('ipad')">📲 iPad</button>
+      <button class="dsw-btn" onclick="switchDeviceView('mobile')">📱 手机</button>
+      <button class="dsw-btn" onclick="lockDashboard()">🔒</button>
+    </div>
+  </div>
+  <div id="loading-state">正在解密加载 iPad 专属版...</div>
+  <div id="app-root" style="display:none;"></div>
+
+  <script src="./assets/crypto.js"></script>
+  <script>
+    const openIpadCards = new Set();
+
+    function enhanceIpadCards() {
+      document.querySelectorAll('#school-grid .school-card').forEach((card, idx) => {
+        if (card.dataset.ipadEnhanced) return;
+        card.dataset.ipadEnhanced = '1';
+        const key = (card.querySelector('.school-name')?.textContent || idx);
+        const infoList = card.querySelector('.info-list');
+        const todos = card.querySelector('.card-todos');
+        const noteWrap = card.querySelector('.note-input')?.parentElement;
+        const links = card.querySelector('.card-links');
+
+        const details = document.createElement('div');
+        details.className = 'ipad-card-details';
+        [infoList, todos, noteWrap, links].forEach(el => { if (el) details.appendChild(el); });
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'ipad-collapse-toggle';
+        const isOpen = openIpadCards.has(key);
+        if (isOpen) card.classList.add('is-open');
+        btn.innerHTML = isOpen ? '<span>收起详细分析与待办</span><span>▴</span>' : '<span>展开详细分析与待办</span><span>▾</span>';
+        btn.addEventListener('click', () => {
+          const nowOpen = card.classList.toggle('is-open');
+          if (nowOpen) openIpadCards.add(key); else openIpadCards.delete(key);
+          btn.innerHTML = nowOpen ? '<span>收起详细分析与待办</span><span>▴</span>' : '<span>展开详细分析与待办</span><span>▾</span>';
+        });
+
+        card.appendChild(btn);
+        card.appendChild(details);
+      });
+    }
+
+    BoardAuth.loadDecryptedPayload('ipad.html').then(payload => {
+      if (!payload) return;
+      document.getElementById('base-style').textContent = payload.css;
+      document.getElementById('loading-state').style.display = 'none';
+      const root = document.getElementById('app-root');
+      root.innerHTML = payload.html;
+      root.style.display = 'block';
+
+      const s = document.createElement('script');
+      s.textContent = payload.js + '\n;' + `
+        (function() {
+          const origRender = window.renderSchools;
+          if (typeof origRender === 'function') {
+            window.renderSchools = function() {
+              origRender.apply(this, arguments);
+              enhanceIpadCards();
+            };
+          }
+          enhanceIpadCards();
+        })();
+      `;
+      document.body.appendChild(s);
+    }).catch(err => {
+      document.getElementById('loading-state').textContent = '加载失败：' + err.message;
+    });
+  </script>
+</body>
+</html>
